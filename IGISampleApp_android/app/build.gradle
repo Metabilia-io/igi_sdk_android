@@ -26,7 +26,7 @@ android {
         multiDexEnabled = true
         applicationId 'com.igotitinc.demo'
         compileSdk 36
-        minSdkVersion 26
+        minSdkVersion 29
         targetSdkVersion 36
         versionCode 1
         versionName "1.0"
@@ -95,7 +95,7 @@ dependencies {
     // Central. This is exactly the dep line a partner host adds —
     // no PAT, no credentials, no extra repo block beyond
     // `mavenCentral()` declared in the project-level build.gradle.
-    implementation 'io.metabilia:igi_sdk:4.0.2'
+    implementation 'io.metabilia:igi_sdk:4.1.0'
 }
 java {
     toolchain {

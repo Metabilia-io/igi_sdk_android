@@ -10,11 +10,14 @@ Maven Central.
 | | |
 |---|---|
 | `compileSdk` / `targetSdk` | **36** |
-| `minSdkVersion` | **26** (Android 8.0) |
-| Kotlin | **2.1.20+** |
+| `minSdkVersion` | **29** (Android 10.0) |
+| Kotlin | **2.3.0+** |
+| Compose BOM | **2026.03.01** (or compatible — see `igi_sdk/build.gradle`) |
 | Android Gradle Plugin | **8.9+** |
 | Java toolchain | **17** |
 | Hilt | **Not required.** SDK runs its own internal DI container; partner hosts can use Hilt or not. |
+
+> **Note:** `4.1.0` raises the `minSdkVersion` floor from 26 → 29 and bumps Kotlin from 2.1.20 → 2.3.0 (with matching Compose Compiler + Compose BOM `2026.03.01`). Hosts targeting API 26–28 cannot upgrade to 4.1.0 — stay on the latest `4.0.x` release until the host bumps. See [the migration / version notes](#whats-new-in-410) below for the rationale.
 
 ## Install
 
@@ -33,7 +36,7 @@ allprojects {
 
 // app/build.gradle
 dependencies {
-    implementation 'io.metabilia:igi_sdk:4.0.2'
+    implementation 'io.metabilia:igi_sdk:4.1.0'
     // ...your existing deps (Firebase, Branch, etc.)
 }
 ```
@@ -424,6 +427,32 @@ same product palette per team — declared in
 </application>
 ```
 
+## What's new in 4.1.0
+
+`4.1.0` is a toolchain-alignment release:
+
+- **Kotlin 2.3.0** (up from 2.1.20). Matching **Compose Compiler 2.3.0** and **KSP 2.3.0** (KSP 2.x adopted a unified version scheme that tracks Kotlin directly — no more dual `<kotlin>-<ksp-patch>` format).
+- **Compose BOM 2026.03.01** (up from 2025.12.01).
+- **`minSdkVersion` 29** (up from 26). **Breaking change for hosts on API 26–28** — those hosts cannot upgrade to 4.1.0; stay on the latest `4.0.x` release.
+- **`targetSdkVersion` 36** (unchanged from 4.0.x).
+
+**No public API surface changes.** A `4.0.x` integration that meets the new `minSdkVersion 29` floor upgrades to `4.1.0` with a single `implementation` line bump:
+
+```diff
+- implementation 'io.metabilia:igi_sdk:4.0.2'
++ implementation 'io.metabilia:igi_sdk:4.1.0'
+```
+
+### Why bump?
+
+Kotlin's stdlib + Compose runtime versions are determined by Gradle's highest-wins resolution across the full dependency graph. When a partner integration's other dependencies pull in `kotlin-stdlib:2.3.0` (Kotlin 2.3 era libraries are increasingly common), our SDK has to compile against the same Kotlin major to stay binary-compatible at the bytecode + IR level. Compose Compiler + KSP must match the Kotlin compiler version exactly (they're built against a specific compiler), so a Kotlin bump cascades through both.
+
+The `minSdkVersion` raise is driven by transitive dependency requirements introduced in the new Compose BOM and Kotlin stdlib — Compose runtime APIs no longer maintain support for API 26–28.
+
+### Kotlin 2.3.0 source-level changes (advisory)
+
+If your host code reads or extends our model types in advanced Kotlin Concurrency contexts (`Task` blocks, custom `CoroutineScope`s touching SDK types from multiple dispatchers), you may see new warnings flagged by Kotlin 2.3's tighter null inference. These are advisory — not errors. Existing 4.0.x integrations don't need code changes for the bump.
+
 ## Migrating from 3.x to 4.x
 
 The 4.x release line replaces the Java + XML SDK that 3.x clients
@@ -723,7 +752,7 @@ to merge automatically:
 A complete worked migration from a real 3.x integration is in
 [`IGISampleApp_android/`](./IGISampleApp_android/) — sample app
 shipped alongside the SDK in this repo, consuming
-`io.metabilia:igi_sdk:4.0.2` via Maven Central (the same way
+`io.metabilia:igi_sdk:4.1.0` via Maven Central (the same way
 partner hosts integrate). Files modified —
 `IGISampleApplication.kt`, `MainActivity.kt`, `MainFragment.kt`,
 `AnalyticsManager.kt`, `MyFirebaseMessagingService.kt`,

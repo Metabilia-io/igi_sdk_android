@@ -36,7 +36,7 @@ allprojects {
 
 // app/build.gradle
 dependencies {
-    implementation 'io.metabilia:igi_sdk:4.1.0'
+    implementation 'io.metabilia:igi_sdk:4.1.1'
     // ...your existing deps (Firebase, Branch, etc.)
 }
 ```
@@ -425,6 +425,27 @@ same product palette per team — declared in
         </intent-filter>
     </service>
 </application>
+```
+
+## What's new in 4.1.1
+
+`4.1.1` is a patch release fixing a crash-on-launch on **Android 16 / Pixel 7 Pro** when upgrading from `4.0.x` in-place. No public API changes; drop-in replacement for `4.1.0`.
+
+**Symptom in 4.1.0:** App crashes at splash with `javax.crypto.AEADBadTagException` on the first read of the encrypted token store. Trace bottoms out at `EncryptedSharedPreferences.create(...)` with a `KeyStoreException: Signature/MAC verification failed`. Affects partners whose users upgraded from `4.0.x` over the top (the path almost all real partners take); fresh installs of `4.1.0` are unaffected.
+
+**Root cause:** `androidx.security:security-crypto` stores its Tink keyset in a SharedPreferences file encrypted under a master key in Android Keystore. On certain Android-version transitions (including the OS-level Keystore2 changes shipping in Android 16), the on-disk keyset and the Keystore master key can fall out of sync — the AEAD tag check fails on first decrypt and the throw kills the app. `androidx.security.crypto` is a deprecated AndroidX library and Google has signalled this class of crash will not be fixed upstream.
+
+**Fix in 4.1.1:** Both internal `EncryptedSharedPreferences`-backed stores (`IGITokenStore`, `IGIDeviceTokenStore`) now catch the decrypt failure, wipe the corrupt prefs file, and rebuild from scratch. Users are signed out (the access token is in the wiped file) and re-authenticate normally; the FCM token re-derives from Firebase on next launch. **No crash, no manual recovery.**
+
+**Defense-in-depth changes:**
+
+- The reference host app's manifest excludes both SDK prefs files from Android Auto Backup + device-transfer (`data_extraction_rules.xml` + `backup_rules.xml`). This avoids the backup-restore variant of the same bug — restoring a SharedPreferences file from cloud backup onto a device where the Keystore master key wasn't restored alongside.
+
+If you're embedding the SDK, mirror the host's `data_extraction_rules.xml` + `backup_rules.xml` files (one-line snippets per file; copy from the sample app). Optional but recommended.
+
+```diff
+- implementation 'io.metabilia:igi_sdk:4.1.0'
++ implementation 'io.metabilia:igi_sdk:4.1.1'
 ```
 
 ## What's new in 4.1.0

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Excludes the SDK's two EncryptedSharedPreferences files from cloud +
+  device-transfer backups. These files are encrypted with a Tink keyset
+  whose master key lives in Android Keystore; the master key cannot be
+  backed up. If the SharedPreferences file is restored on a new device
+  (or after an OS-mediated transfer) without the matching Keystore key,
+  the SDK throws AEADBadTagException at first decrypt. The SDK includes
+  defensive recovery (wipe + rebuild) for that case, but excluding the
+  files from backup avoids the recovery path entirely — user stays
+  signed in across legitimate device transfers because there was no
+  partial-state to restore in the first place.
+
+  Used by Android 12+ (API 31+) via android:dataExtractionRules in the
+  manifest. Older devices use backup_rules.xml.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="igi_sdk_secure_prefs.xml"/>
+        <exclude domain="sharedpref" path="igi_sdk_device_prefs.xml"/>
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="igi_sdk_secure_prefs.xml"/>
+        <exclude domain="sharedpref" path="igi_sdk_device_prefs.xml"/>
+    </device-transfer>
+</data-extraction-rules>

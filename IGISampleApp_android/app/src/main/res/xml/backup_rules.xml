@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Pre-Android 12 fallback for data_extraction_rules.xml. See that file
+  for the full rationale; same two SharedPreferences files excluded
+  for the same reason (Tink keyset can't survive backup-restore
+  without its Keystore master key).
+-->
+<full-backup-content>
+    <exclude domain="sharedpref" path="igi_sdk_secure_prefs.xml"/>
+    <exclude domain="sharedpref" path="igi_sdk_device_prefs.xml"/>
+</full-backup-content>

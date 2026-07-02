@@ -36,7 +36,7 @@ allprojects {
 
 // app/build.gradle
 dependencies {
-    implementation 'io.metabilia:igi_sdk:4.1.1'
+    implementation 'io.metabilia:igi_sdk:4.1.2'
     // ...your existing deps (Firebase, Branch, etc.)
 }
 ```
@@ -426,6 +426,37 @@ same product palette per team — declared in
     </service>
 </application>
 ```
+
+## What's new in 4.1.2
+
+`4.1.2` is a partner-integration UX patch. No public API changes; drop-in replacement for `4.1.1`.
+
+```diff
+- implementation 'io.metabilia:igi_sdk:4.1.1'
++ implementation 'io.metabilia:igi_sdk:4.1.2'
+```
+
+### Collections shortcut for single-event partners
+
+Partner integrations that expose a single event through the SDK (e.g. a team app with one live drop) previously briefly showed the Collections screen on cold launch and let users tap the Collections bottom-bar to reach a nearly-empty list. `4.1.2` treats a single-event fetch as the tab-root content directly:
+
+| Fetch state | Rendering |
+|---|---|
+| Loading | Centered `CircularProgressIndicator` while `/events` is in flight |
+| `events.size == 1` (non-promotion) | `IGIItemsExploreScreen(source = Event(...), hideBackButton = true)` rendered inline as the Collections tab root — no back, no push, no way to reach a Collections screen |
+| Otherwise | Existing Collections screen (mini-tiles + event grid + search top-bar), unchanged |
+
+Tapping the Collections bottom-bar in single-event mode keeps the user on the items list. Behavior mirrors the legacy Java SDK's single-event flow and iOS 4.1.1's Collections fix.
+
+### Auth-state refresh bug on Current + History tabs
+
+Fixed a bug where entering the SDK as an unauthenticated user (guest / logged-out flow), tapping the Current or History tab, then completing an in-tab login would leave the user stuck on "Login Required" — even though other tabs (e.g. Settings) correctly reflected the logged-in state. Root cause was a `loadIfNeeded()` flag that flipped to `true` on the logged-out screen mount and blocked the subsequent login-transition observer from firing.
+
+Partner-side impact: no code change. Login → data now renders immediately on Current and History regardless of what tab the login happened on.
+
+### `demosdk` build variant now includes a demo launcher
+
+Reference-only — matters if you're consuming the reference `IGISampleApp_android` module for integration testing rather than depending on the AAR directly. The `demosdk` product flavor now boots into a `DemoLauncherActivity` with three partner-integration entry paths (Login / Host App User / Logged Out User), matching iOS's `DEMO_SDK` target. The `igi` production flavor is unaffected.
 
 ## What's new in 4.1.1
 

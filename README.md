@@ -36,7 +36,7 @@ allprojects {
 
 // app/build.gradle
 dependencies {
-    implementation 'io.metabilia:igi_sdk:4.1.2'
+    implementation 'io.metabilia:igi_sdk:4.1.3'
     // ...your existing deps (Firebase, Branch, etc.)
 }
 ```
@@ -426,6 +426,44 @@ same product palette per team — declared in
     </service>
 </application>
 ```
+
+## What's new in 4.1.3
+
+`4.1.3` is an analytics-parity patch. No public API changes; drop-in replacement for `4.1.2`.
+
+```diff
+- implementation 'io.metabilia:igi_sdk:4.1.2'
++ implementation 'io.metabilia:igi_sdk:4.1.3'
+```
+
+### `IGIAnalyticsListener.trackEvent` now receives `user_id` on every event
+
+Previously the Android SDK dispatched named events with an empty attribute map. `4.1.3` auto-attaches `{"user_id": <current user id>}` to every `trackEvent` call at the `IGIAnalyticsManager` layer — mirrors iOS's behavior since inception. Your listener will now see:
+
+```kotlin
+override fun trackEvent(eventName: String, attributes: Map<String, Any>) {
+    // attributes["user_id"] is present on every event.
+    // "" (empty) for guest / not-yet-authenticated sessions.
+}
+```
+
+Attributes you pass explicitly (via the two-arg `trackEvent(eventName, attributes)` overload) still win on key collision — the SDK doesn't overwrite caller-supplied `user_id`.
+
+### Seven events now ship rich attributes (matching iOS)
+
+These events previously fired with `{}`; they now match iOS's payload shape:
+
+| Event | Attributes shipped |
+|---|---|
+| `IGIEventItemTradableClaimed` | `user_id`, `item_id`, `event_item_id` |
+| `IGIEventItemOfferedForSale` | `user_id`, `item_id`, `event_item_id`, `offer_price`, `currency` |
+| `IGIEventItemIssueReported` | `user_id`, `source`, `source_id`, `issue_type` |
+| `IGIEventMysteryBoxShipped` | `user_id`, `request_id` |
+| `IGIEventMysteryBoxRevealed` | `user_id`, `request_id`, `item_id` (best-effort from reveal response) |
+| `IGIEventMysteryBoxRedeemedForCredit` | `user_id`, `request_id` |
+| `IGIEventMysteryBoxComponentsViewed` | `user_id`, `item_id` |
+
+For partners with a Firebase / Mixpanel / Amplitude bridge that keys on `user_id` for funnels: no code change on your side — the field just starts appearing.
 
 ## What's new in 4.1.2
 

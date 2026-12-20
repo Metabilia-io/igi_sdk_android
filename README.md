@@ -129,13 +129,24 @@ each.
 
 ## Push notifications
 
-Every IGI push notification is emitted server-side with
-`click_action = "IGI_PUSH_DEEPLINK"`. When the user taps the
-notification, Android dispatches an `Intent` with that action
-carrying the push payload as extras — the host catches the tap by
-declaring a matching intent-filter, and `IGIMainActivity` reads
-the extras to route the user straight to the right item-detail
-screen.
+When the user taps an IGI push, the SDK opens the right item-detail
+screen. How the tap reaches the SDK depends on how the notification
+was sent:
+
+- **With `click_action = "IGI_PUSH_DEEPLINK"`.** The IGI backend adds
+  this action when it is enabled for your team (your Metabilia
+  contact can confirm whether it is) and the team has at least one
+  live item. Android delivers the tap as an `Intent` with that action
+  and the push payload as extras. Declare a matching intent-filter
+  (section 1) and `IGIMainActivity` opens over whatever screen your
+  app is showing.
+- **Without it.** The tap opens your app's launcher activity, with
+  the push payload as extras. Your launcher activity must pass those
+  extras on to `IGIMainActivity` (section 1, "Taps that open your
+  launcher activity").
+
+Wire up both, so taps route correctly whichever form a push arrives
+in.
 
 Wiring is host-owned across four pieces:
 
@@ -210,6 +221,49 @@ class PushTapRouterActivity : ComponentActivity() {
 </activity>
 ```
 
+#### Taps that open your launcher activity
+
+Pushes sent without `click_action` open your launcher activity.
+Forward IGI payloads from it to `IGIMainActivity`, in both `onCreate`
+(app was not running) and `onNewIntent` (app was in the background):
+
+```kotlin
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import com.igotitinc.sdk.IGIManager
+import com.igotitinc.sdk.ui.mainTabs.IGIMainActivity
+
+class LauncherActivity : ComponentActivity() {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (forwardIgiPush(intent)) return
+        // ...your normal launch flow.
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        forwardIgiPush(intent)
+    }
+
+    /** Opens the SDK on the pushed item. Returns true if it was an IGI push. */
+    private fun forwardIgiPush(intent: Intent?): Boolean {
+        val extras = intent?.extras ?: return false
+        val data = extras.keySet()
+            .mapNotNull { key -> extras.getString(key)?.let { value -> key to value } }
+            .toMap()
+        if (!IGIManager.getInstance().shouldHandleRemoteMessage(data)) return false
+        startActivity(Intent(this, IGIMainActivity::class.java).putExtras(extras))
+        return true
+    }
+}
+```
+
+If your launch flow must finish first (a splash screen that waits for
+`initialize`, for example), keep the extras and forward them once it
+has.
+
 ### 2. `FirebaseMessagingService` subclass (token + foreground delivery)
 
 The intent-filter above handles tap-routing, but partners still
@@ -250,6 +304,15 @@ class FirebaseMessagingForwarder : FirebaseMessagingService() {
     </intent-filter>
 </service>
 ```
+
+A push that arrives while your app is in the foreground is delivered
+to `onMessageReceived` and Android shows no notification for it. If `IGIMainActivity`
+is open, `handleRemoteMessage` takes the user straight to the item.
+Otherwise the SDK holds the item and opens it the next time
+`IGIMainActivity` is shown. (iOS shows a banner instead and opens the
+item when the user taps it.) To show a notification here, post your
+own notification whose tap starts `IGIMainActivity` with the push
+data as extras, instead of calling `handleRemoteMessage`.
 
 ### 3. Active token fetch on every launch
 

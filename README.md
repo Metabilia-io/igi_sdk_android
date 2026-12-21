@@ -9,15 +9,16 @@ Maven Central.
 
 | | |
 |---|---|
-| `compileSdk` / `targetSdk` | **36** |
+| `compileSdk` | **37** (the AAR declares `minCompileSdk 37`) |
+| `targetSdk` | **36** (tested; your choice) |
 | `minSdkVersion` | **29** (Android 10.0) |
-| Kotlin | **2.3.0+** |
-| Compose BOM | **2026.03.01** (or compatible — see `igi_sdk/build.gradle`) |
-| Android Gradle Plugin | **8.9+** |
+| Kotlin | **2.4.x** (the SDK is compiled with 2.4.21) |
+| Compose BOM | **2026.09.00** (comes with the SDK through `api`) |
+| Android Gradle Plugin | **8.13+**, tested with **9.2.1** (Gradle 9.4.1) |
 | Java toolchain | **17** |
 | Hilt | **Not required.** SDK runs its own internal DI container; partner hosts can use Hilt or not. |
 
-> **Note:** `4.1.0` raises the `minSdkVersion` floor from 26 → 29 and bumps Kotlin from 2.1.20 → 2.3.0 (with matching Compose Compiler + Compose BOM `2026.03.01`). Hosts targeting API 26–28 cannot upgrade to 4.1.0 — stay on the latest `4.0.x` release until the host bumps. See [the migration / version notes](#whats-new-in-410) below for the rationale.
+> **Note:** `4.2.1` raises `compileSdk` to 37 and Kotlin to 2.4; see [What's new in 4.2.1](#whats-new-in-421). Earlier: `4.1.0` raised the `minSdkVersion` floor from 26 → 29 and bumps Kotlin from 2.1.20 → 2.3.0 (with matching Compose Compiler + Compose BOM `2026.03.01`). Hosts targeting API 26–28 cannot upgrade to 4.1.0 — stay on the latest `4.0.x` release until the host bumps. See [the migration / version notes](#whats-new-in-410) below for the rationale.
 
 ## Install
 
@@ -36,7 +37,7 @@ allprojects {
 
 // app/build.gradle
 dependencies {
-    implementation 'io.metabilia:igi_sdk:4.1.3'
+    implementation 'io.metabilia:igi_sdk:4.2.1'
     // ...your existing deps (Firebase, Branch, etc.)
 }
 ```
@@ -489,6 +490,57 @@ same product palette per team — declared in
     </service>
 </application>
 ```
+
+## What's new in 4.2.1
+
+`4.2.1` lines the SDK up with the FanReach "Dingo" toolchain and brings address autocomplete back. `4.2.0` was never published to Maven Central, so everything since `4.1.3` ships here.
+
+```diff
+- implementation 'io.metabilia:igi_sdk:4.1.3'
++ implementation 'io.metabilia:igi_sdk:4.2.1'
+```
+
+### What your host app must do
+
+1. **Compile with Android SDK 37.** The AAR declares `minCompileSdk 37`; a host on `compileSdk 36` or lower fails `checkAarMetadata`. `targetSdk` doesn't have to change (the SDK is tested at 36) and `minSdk` stays at 29.
+2. **Kotlin 2.4.** The SDK is compiled with Kotlin 2.4.21, so Kotlin hosts need a compiler that reads 2.4 metadata: use 2.4.x. Java-only hosts are unaffected.
+3. **Compose 1.12 / Material3 1.4 come with the SDK** (Compose BOM 2026.09.00, through `api`). Gradle picks the higher of your versions and ours. A host using Compose must apply the Compose compiler plugin matching its own Kotlin version.
+4. **AGP 8.13 or newer.** The AAR is built with AGP 9.2.1 / Gradle 9.4.1 and verified against an AGP 9.2.1 host. Older AGP versions that support `compileSdk 37` should work but aren't tested.
+
+The SDK doesn't depend on Firebase, protobuf or ConstraintLayout Compose. A host with Firebase BOM 35.0.2 (Firestore, Messaging) and `constraintlayout-compose` 1.1.2 resolves `protobuf-javalite` 4.36.1, `constraintlayout-core` 1.1.2 and `kotlin-stdlib` 2.4.21.
+
+No call was removed or renamed: `IGIManager.getInstance()` / `initialize(...)`, `IGISdk`, `IGIMainActivity` and `IGIMainTabs` are used as in 4.1.3.
+
+### Behavior changes you may notice
+
+- **An "Exit" button on Collections.** Hosts that launch `IGIMainActivity` see "Exit" at the top left of Collections, as on iOS; it closes the activity. Set `IGIManager.getInstance().isWhiteLabel = true` to hide it when the SDK is your whole UI. Hosts embedding `IGIMainTabs` get no button unless they pass `IGIMainTabsCallbacks(onExitTapped = …)`.
+- **Analytics values match iOS.** `trackPurchase`, `trackBid`, `trackPromotion`, `trackAddPayment` and `trackAddShipping` now fire from the SDK's own screens. `itemId` is the item's SKU (it was the listing id), points items report their price in points with currency `"POINTS"`, and `bidType` uses the iOS labels (`"Normal Flash Auction"`, `"Dutch Auction"`, …) instead of `"bid"`.
+- **`IGIManager.initialize` calls back later.** The optional callback fires once company settings and the signed-in user's profile have loaded, on the main thread, as on iOS. Its error is the company-settings error, if any. `IGIEventSDKIntialized` moved to the same point. Hosts that pass no callback see no change.
+- **Text scales with the system font only up to 120%**, so large font settings no longer break layouts.
+
+### Address autocomplete works again
+
+The shipping-address form's suggestions came from HERE, called directly from the SDK, and that service is no longer available. 4.2.1 asks the Metabilia backend instead, which uses Google. Nothing to set up on your side. Suggestions appear after a 300 ms pause in typing once Address Line 1 has 4 or more characters, and only for signed-in users. Picking one fills the street, city, state, zip and country. If a suggestion can't be loaded, the form keeps what the user typed.
+
+### Heads-up: Firebase Messaging 26 deprecations (host side)
+
+Firebase BOM 35 brings `firebase-messaging` 26, which deprecates `FirebaseMessaging.getInstance().token` and `FirebaseMessagingService.onNewToken`: the two calls the push recipe above uses to forward the FCM token. They still compile and work. Don't switch to `FirebaseMessaging.register()` / `onRegistered(installationId)` yet: that gives you a Firebase installation ID, not an FCM token, and our backend sends pushes to FCM tokens.
+
+### Other changes since 4.1.3
+
+- **Payment holds:** buy, bid and other actions show an "update your card" sheet when the account's payment is on hold. The last saved card can be removed again.
+- **Card sheet** preselects the backend's default card.
+- **Signed in after relaunch:** the SDK restores the user's profile from the saved token at start-up.
+- **Winner pushes** (`winner_auction`, `winner_bid`, `winner_raffle`) open the won item.
+- **Item screens:** opening a second item (for example from a push while one is open) no longer replaces the first; Back returns to it.
+- **Receipt:** a revealed mystery box shows its prize; "Report Problem" wording and a "Pickup from Venue" line for venue pickups.
+- **Store-credit notice** on purchase and bid confirmations, for buyers with store credit.
+- **Item lists skip unknown item types** instead of failing the whole list.
+- **Push tokens:** blank or placeholder FCM tokens (under 100 characters) are no longer uploaded.
+- **Team settings:** ads follow the backend's `is_show_ads` flag; leaderboard and marketplace stay hidden when the flag is missing.
+- **Report Problem** emails the team's own support address, and web pages (rules, privacy, terms, FAQs) open in an in-app browser tab.
+- **Layout:** the tab bar is opaque and its labels stay on one line; item-card titles, login fields and Settings no longer clip at large font sizes. Autocorrect is off on the address form's State field.
+- **New public API (additive):** `IGISdk.isWhiteLabel`, `IGIManager.isWhiteLabel`, `IGIMainTabsCallbacks.onExitTapped`.
 
 ## What's new in 4.1.3
 

@@ -37,7 +37,7 @@ allprojects {
 
 // app/build.gradle
 dependencies {
-    implementation 'io.metabilia:igi_sdk:4.2.1'
+    implementation 'io.metabilia:igi_sdk:4.2.2'
     // ...your existing deps (Firebase, Branch, etc.)
 }
 ```
@@ -490,6 +490,19 @@ same product palette per team — declared in
     </service>
 </application>
 ```
+
+## What's new in 4.2.2
+
+A bug-fix release. No API, toolchain or setup changes from `4.2.1`. Coming from `4.1.3` or earlier, read [What's new in 4.2.1](#whats-new-in-421) first.
+
+```diff
+- implementation 'io.metabilia:igi_sdk:4.2.1'
++ implementation 'io.metabilia:igi_sdk:4.2.2'
+```
+
+- **First bid on an auction** starts at the starting price, as on iOS. Before, the app added the bid increment, so a $10 auction opened at $12.
+- **Account History** shows a new purchase the next time the user opens it. Before, it kept the old list until the user pulled to refresh.
+- **Search** keeps the title bar and results visible while the keyboard is open. Before, they slid off the top of the screen.
 
 ## What's new in 4.2.1
 

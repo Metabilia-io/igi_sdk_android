@@ -37,7 +37,7 @@ allprojects {
 
 // app/build.gradle
 dependencies {
-    implementation 'io.metabilia:igi_sdk:4.2.2'
+    implementation 'io.metabilia:igi_sdk:4.3.0'
     // ...your existing deps (Firebase, Branch, etc.)
 }
 ```
@@ -490,6 +490,43 @@ same product palette per team — declared in
     </service>
 </application>
 ```
+
+## What's new in 4.3.0
+
+Mystery boxes get a scratch-off reveal, bids get vibrations, and the receipt and tab bar are tidier. Toolchain and setup are the same as `4.2.x`. Coming from `4.1.3` or earlier, read [What's new in 4.2.1](#whats-new-in-421) first.
+
+```diff
+- implementation 'io.metabilia:igi_sdk:4.2.2'
++ implementation 'io.metabilia:igi_sdk:4.3.0'
+```
+
+### Check before you upgrade
+
+- **New permission: `VIBRATE`.** The SDK's manifest declares it, so it merges into your app. Android never prompts users for it.
+- **Removed from `IGIItemDetailViewModel` and `ReceiptViewModel`:** the old mystery-box state and handlers, for example `onMysteryRevealTapped` and `onShipConfirmed`. They served only the SDK's own screens. The mystery-box calls on `IGISdk`, including `shipMysteryBox(requestId)`, keep their signatures.
+
+### Instant mystery boxes
+
+- **Scratch-off reveal.** Buying an instant mystery box, or tapping "Reveal Mystery" on its receipt, opens a full-screen card the buyer scratches with a finger, with sound and vibration. There is a mute button, and "Reveal now" for anyone who would rather not scratch.
+- **Golden Ticket.** If the box won one, the ticket is scratched next and both prizes are shown side by side.
+- **Shipping address.** Before a box ships, the buyer sees the address it is going to and can change it.
+- **Other audio.** The scratch sound doesn't interrupt audio that is already playing, and stays off when the phone is on silent or vibrate.
+
+### Bid vibrations
+
+One blip when the user's bid is accepted, two when they are outbid, three when they win. Outbid and won play only while that item's page is open.
+
+### Receipt
+
+- Shipping and payment details are in compact cards, SKU is one line, and Size is gone.
+- "Report Problem" stays at the bottom of the screen.
+- Credit and discount are listed only when they apply, and tracking only once there is a number.
+
+### Tab bar and controls
+
+- The bottom tab bar is flatter and shorter, with the selected tab in your theme's `colorPrimary`. If that color would be hard to see on the bar, the text color is used.
+- The shortcut row, the switcher on Current and History, and the Sort/Filter bar match the iOS SDK.
+- The "Exit" button on Collections is unchanged for partner apps.
 
 ## What's new in 4.2.2
 
